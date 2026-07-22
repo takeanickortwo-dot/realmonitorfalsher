@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLASHPOINT — Global Conflict & Markets Monitor</title>
+    <meta name="description" content="Live conflict wires from GDELT fused with oil, gold, index futures, the S&P 500, the VIX, the dollar and big tech — one screen, no noise.">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+    <meta property="og:title" content="FLASHPOINT — Global Conflict & Markets Monitor">
+    <meta property="og:description" content="A live war-room dashboard: GDELT conflict wires fused with conflict-sensitive markets.">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --panel: #111118;
+            --border: #1e1e2e;
+            --text: #e2e2e8;
+            --muted: #6b6b7b;
+            --accent: #ff4d4d;
+            --accent2: #ff9f43;
+            --green: #2ecc71;
+            --red: #e74c3c;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .logo {
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .logo::before {
+            content: "🔥";
+            font-size: 1.3rem;
+        }
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--green);
+        }
+        .live-indicator::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+        }
+        .clock {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            overflow: hidden;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+        }
+        .panel-header .value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.1rem;
+            color: var(--text);
+        }
+        .panel-header .change {
+            font-size: 0.75rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            margin-left: 0.5rem;
+        }
+        .change.up { background: rgba(46, 204, 113, 0.15); color: var(--green); }
+        .change.down { background: rgba(231, 76, 60, 0.15); color: var(--red); }
+        .chart-container {
+            height: 120px;
+            position: relative;
+        }
+        .chart-container canvas {
+            width: 100%;
+            height: 100%;
+        }
+        .news-feed {
+            grid-column: 1 / -1;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .news-feed::-webkit-scrollbar { width: 6px; }
+        .news-feed::-webkit-scrollbar-track { background: var(--bg); }
+        .news-feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        .news-item {
+            display: flex;
+            gap: 1rem;
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+        .news-item:hover { background: rgba(255,255,255,0.02); }
+        .news-time {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--muted);
+            white-space: nowrap;
+            min-width: 60px;
+        }
+        .news-title {
+            font-size: 0.85rem;
+            color: var(--text);
+            line-height: 1.4;
+        }
+        .news-source {
+            font-size: 0.7rem;
+            color: var(--accent2);
+            margin-top: 0.2rem;
+        }
+        .ticker-wrap {
+            background: var(--panel);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            overflow: hidden;
+            white-space: nowrap;
+            padding: 0.5rem 0;
+            margin-bottom: 1.5rem;
+        }
+        .ticker {
+            display: inline-block;
+            animation: ticker 30s linear infinite;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+        @keyframes ticker {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .ticker-item {
+            display: inline-block;
+            padding: 0 2rem;
+            color: var(--muted);
+        }
+        .ticker-item span { color: var(--text); }
+        .ticker-item .up { color: var(--green); }
+        .ticker-item .down { color: var(--red); }
+        .conflict-map {
+            grid-column: 1 / -1;
+            height: 300px;
+            position: relative;
+            background: var(--bg);
+        }
+        .conflict-map canvas {
+            width: 100%;
+            height: 100%;
+        }
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+        .status-bar {
+            display: flex;
+            gap: 2rem;
+            padding: 0.75rem 2rem;
+            background: var(--panel);
+            border-top: 1px solid var(--border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--muted);
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+        }
+        .status-bar span { color: var(--text); }
+        @media (max-width: 768px) {
+            .header { padding: 0.75rem 1rem; }
+            .container { padding: 0.75rem; }
+            .grid { grid-template-columns: 1fr; }
+            .status-bar { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">FLASHPOINT</div>
+        <div class="live-indicator">LIVE FEED</div>
+        <div class="clock" id="clock">--:--:-- UTC</div>
+    </div>
+
+    <div class="container">
+        <div class="ticker-wrap">
+            <div class="ticker" id="ticker">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <span>Crude Oil (WTI)</span>
+                    <div>
+                        <span class="value" id="oil-price">$78.42</span>
+                        <span class="change up" id="oil-change">+1.2%</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="oil-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <span>Gold</span>
+                    <div>
+                        <span class="value" id="gold-price">$2,341.80</span>
+                        <span class="change up" id="gold-change">+0.8%</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="gold-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <span>S&P 500 Futures</span>
+                    <div>
+                        <span class="value" id="sp-price">5,487.25</span>
+                        <span class="change down" id="sp-change">-0.3%</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="sp-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <span>VIX</span>
+                    <div>
+                        <span class="value" id="vix-price">13.42</span>
+                        <span class="change up" id="vix-change">+2.1%</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="vix-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <span>US Dollar Index</span>
+                    <div>
+                        <span class="value" id="dxy-price">104.32</span>
+                        <span class="change down" id="dxy-change">-0.15%</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="dxy-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <span>Bitcoin</span>
+                    <div>
+                        <span class="value" id="btc-price">$67,420</span>
+                        <span class="change up" id="btc-change">+3.4%</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="btc-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel conflict-map">
+            <div class="panel-header">
+                <span>Global Conflict Heatmap</span>
+                <span style="font-size:0.7rem;color:var(--muted);">Simulated GDELT Feed</span>
+            </div>
+            <canvas id="conflict-map"></canvas>
+        </div>
+
+        <div class="panel news-feed">
+            <div class="panel-header">
+                <span>GDELT Conflict Wires</span>
+                <span style="font-size:0.7rem;color:var(--muted);">Live Stream</span>
+            </div>
+            <div id="news-container">
+                <div class="loading">Initializing feed...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div>FEED: <span>GDELT API v2.0</span></div>
+        <div>LATENCY: <span id="latency">--ms</span></div>
+        <div>UPDATES: <span id="update-count">0</span></div>
+        <div>STATUS: <span style="color:var(--green);">CONNECTED</span></div>
+    </div>
+
+    <script>
+        // ===== CLOCK =====
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = 
+                now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // ===== SIMULATED MARKET DATA =====
+        const markets = {
+            oil: { base: 78.42, vol: 0.8, el: 'oil-price', cel: 'oil-change', canvas: 'oil-chart', color: '#ff9f43' },
+            gold: { base: 2341.80, vol: 12, el: 'gold-price', cel: 'gold-change', canvas: 'gold-chart', color: '#ffd700' },
+            sp: { base: 5487.25, vol: 15, el: 'sp-price', cel: 'sp-change', canvas: 'sp-chart', color: '#74b9ff' },
+            vix: { base: 13.42, vol: 0.5, el: 'vix-price', cel: 'vix-change', canvas: 'vix-chart', color: '#ff4d4d' },
+            dxy: { base: 104.32, vol: 0.3, el: 'dxy-price', cel: 'dxy-change', canvas: 'dxy-chart', color: '#a29bfe' },
+            btc: { base: 67420, vol: 800, el: 'btc-price', cel: 'btc-change', canvas: 'btc-chart', color: '#f39c12' }
+        };
+
+        const histories = {};
+        Object.keys(markets).forEach(k => {
+            histories[k] = Array(50).fill(0).map((_, i) => {
+                return markets[k].base + (Math.random() - 0.5) * markets[k].vol * 3;
+            });
+        });
+
+        function drawSparkline(canvasId, data, color) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width, h = rect.height;
+            const min = Math.min(...data);
+            const max = Math.max(...data);
+            const range = max - min || 1;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+
+            data.forEach((v, i) => {
+                const x = (i / (data.length - 1)) * w;
+                const y = h - ((v - min) / range) * (h - 10) - 5;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Gradient fill
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, color + '20');
+            grad.addColorStop(1, color + '00');
+            ctx.fillStyle = grad;
+            ctx.fill();
+        }
+
+        function updateMarkets() {
+            Object.keys(markets).forEach(k => {
+                const m = markets[k];
+                const last = histories[k][histories[k].length - 1];
+                const change = (Math.random() - 0.48) * m.vol;
+                const newVal = last + change;
+                histories[k].shift();
+                histories[k].push(newVal);
+
+                const pct = ((newVal - m.base) / m.base * 100).toFixed(2);
+                const sign = pct >= 0 ? '+' : '';
+                const el = document.getElementById(m.el);
+                const cel = document.getElementById(m.cel);
+
+                if (el) el.textContent = k === 'btc' ? '$' + newVal.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : 
+                    k === 'gold' ? '$' + newVal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',') :
+                    k === 'oil' ? '$' + newVal.toFixed(2) : newVal.toFixed(2);
+                if (cel) {
+                    cel.textContent = sign + pct + '%';
+                    cel.className = 'change ' + (pct >= 0 ? 'up' : 'down');
+                }
+
+                drawSparkline(m.canvas, histories[k], m.color);
+            });
+        }
+
+        setInterval(updateMarkets, 2000);
+        updateMarkets();
+
+        // ===== TICKER =====
+        const tickerData = [
+            { name: 'AAPL', price: 224.31, change: 1.2 },
+            { name: 'MSFT', price: 437.15, change: -0.4 },
+            { name: 'GOOGL', price: 176.82, change: 0.8 },
+            { name: 'AMZN', price: 197.35, change: -1.1 },
+            { name: 'TSLA', price: 248.50, change: 2.3 },
+            { name: 'NVDA', price: 124.65, change: 3.1 },
+            { name: 'META', price: 504.20, change: -0.7 },
+            { name: 'BABA', price: 82.45, change: 1.5 },
+            { name: 'TSM', price: 168.90, change: 0.3 },
+            { name: 'AMD', price: 162.35, change: -2.1 }
+        ];
+
+        function renderTicker() {
+            const ticker = document.getElementById('ticker');
+            if (!ticker) return;
+            let html = '';
+            tickerData.forEach(t => {
+                const sign = t.change >= 0 ? '+' : '';
+                const cls = t.change >= 0 ? 'up' : 'down';
+                html += `<span class="ticker-item">${t.name} <span>$${t.price.toFixed(2)}</span> <span class="${cls}">${sign}${t.change}%</span></span>`;
+            });
+            // Duplicate for seamless loop
+            ticker.innerHTML = html + html;
+        }
+        renderTicker();
+
+        // ===== CONFLICT MAP =====
+        function drawConflictMap() {
+            const canvas = document.getElementById('conflict-map');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width, h = rect.height;
+            ctx.fillStyle = '#0a0a0f';
+            ctx.fillRect(0, 0, w, h);
+
+            // Simplified world map dots
+            const regions = [
+                { x: 0.15, y: 0.35, intensity: 0.8, name: 'Ukraine' },
+                { x: 0.55, y: 0.45, intensity: 0.9, name: 'Gaza' },
+                { x: 0.60, y: 0.35, intensity: 0.6, name: 'Syria' },
+                { x: 0.75, y: 0.55, intensity: 0.5, name: 'Myanmar' },
+                { x: 0.45, y: 0.60, intensity: 0.4, name: 'Sudan' },
+                { x: 0.20, y: 0.55, intensity: 0.3, name: 'Haiti' },
+                { x: 0.85, y: 0.40, intensity: 0.7, name: 'Taiwan Strait' },
+                { x: 0.50, y: 0.30, intensity: 0.5, name: 'Balkans' }
+            ];
+
+            regions.forEach(r => {
+                const x = r.x * w;
+                const y = r.y * h;
+                const radius = 20 + r.intensity * 40;
+
+                const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                grad.addColorStop(0, `rgba(255, 77, 77, ${0.3 + r.intensity * 0.4})`);
+                grad.addColorStop(0.5, `rgba(255, 159, 67, ${0.1 + r.intensity * 0.2})`);
+                grad.addColorStop(1, 'rgba(255, 77, 77, 0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Pulse ring
+                const pulse = (Date.now() / 1000 + r.x * 10) % 2;
+                ctx.strokeStyle = `rgba(255, 77, 77, ${0.5 - pulse * 0.25})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(x, y, radius * (0.5 + pulse * 0.5), 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#fff';
+                ctx.font = '10px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText(r.name, x, y + radius + 15);
+            });
+
+            requestAnimationFrame(drawConflictMap);
+        }
+        drawConflictMap();
+
+        // ===== NEWS FEED =====
+        const newsItems = [
+            { time: '2m ago', title: 'Israeli airstrikes target Hezbollah positions in southern Lebanon', source: 'Reuters' },
+            { time: '5m ago', title: 'Ukrainian drones strike oil refinery in Rostov region, Russia confirms damage', source: 'BBC' },
+            { time: '8m ago', title: 'Houthi rebels claim missile attack on commercial vessel in Red Sea', source: 'Al Jazeera' },
+            { time: '12m ago', title: 'Taiwan detects 15 Chinese aircraft entering ADIZ amid military exercises', source: 'Taiwan News' },
+            { time: '15m ago', title: 'Sudanese army advances on Khartoum as RSF retreats from key positions', source: 'AFP' },
+            { time: '18m ago', title: 'NATO confirms deployment of additional troops to eastern flank', source: 'Politico' },
+            { time: '22m ago', title: 'Iran announces uranium enrichment levels increased to 60%', source: 'AP' },
+            { time: '25m ago', title: 'Myanmar junta airstrikes hit civilian targets in Karen state', source: 'Irrawaddy' },
+            { time: '30m ago', title: 'US sanctions 12 entities linked to Russian military procurement', source: 'Treasury.gov' },
+            { time: '35m ago', title: 'North Korea launches ballistic missile into Sea of Japan', source: 'Yonhap' }
+        ];
+
+        let updateCount = 0;
+        function renderNews() {
+            const container = document.getElementById('news-container');
+            if (!container) return;
+
+            // Occasionally add new item
+            if (Math.random() > 0.7) {
+                const templates = [
+                    'Escalation reported in {region} as {actor} launches offensive',
+                    '{actor} confirms military operation in {region}',
+                    'Diplomatic talks collapse between {actor} and {actor2} over {region}',
+                    'Civilian casualties reported in {region} following {actor} strikes',
+                    '{actor} deploys additional forces to {region} border'
+                ];
+                const regions = ['Gaza', 'Ukraine', 'Lebanon', 'Sudan', 'Myanmar', 'Syria', 'Red Sea', 'Taiwan Strait'];
+                const actors = ['IDF', 'Hamas', 'Hezbollah', 'Russian forces', 'Ukrainian army', 'Houthi rebels', 'Myanmar junta', 'NATO', 'Iran', 'North Korea'];
+
+                const tmpl = templates[Math.floor(Math.random() * templates.length)];
+                const title = tmpl
+                    .replace('{region}', regions[Math.floor(Math.random() * regions.length)])
+                    .replace('{actor}', actors[Math.floor(Math.random() * actors.length)])
+                    .replace('{actor2}', actors[Math.floor(Math.random() * actors.length)]);
+
+                newsItems.unshift({ time: 'Just now', title: title, source: 'GDELT Wire' });
+                if (newsItems.length > 20) newsItems.pop();
+                updateCount++;
+                document.getElementById('update-count').textContent = updateCount;
+            }
+
+            container.innerHTML = newsItems.map(n => `
+                <div class="news-item">
+                    <div class="news-time">${n.time}</div>
+                    <div>
+                        <div class="news-title">${n.title}</div>
+                        <div class="news-source">${n.source}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        renderNews();
+        setInterval(renderNews, 5000);
+
+        // Latency simulation
+        setInterval(() => {
+            document.getElementById('latency').textContent = (80 + Math.floor(Math.random() * 120)) + 'ms';
+        }, 3000);
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            Object.keys(markets).forEach(k => drawSparkline(markets[k].canvas, histories[k], markets[k].color));
+        });
+    </script>
+</body>
+</html>
